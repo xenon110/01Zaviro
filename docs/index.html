@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zaviro — Know Your Attention</title>
+  <style>
+    :root {
+      --bg: #EDF0F7;
+      --card: #FFFFFF;
+      --text: #191D24;
+      --muted: #6B7380;
+      --terracotta: #A84222;
+      --cream: #FAF5EC;
+      --accent: #5B65E8;
+      --green: #269B72;
+      --border: #DCE1EC;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 460px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 28px 24px;
+      box-shadow: 0 10px 30px rgba(25, 29, 36, 0.05);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .logo-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--terracotta);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .logo-o {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 3px solid var(--cream);
+    }
+    .logo-bar {
+      width: 3px;
+      height: 22px;
+      border-radius: 2px;
+      background: var(--cream);
+    }
+    .brand-name {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--terracotta);
+      letter-spacing: 0.3px;
+    }
+    h1 {
+      font-size: 24px;
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .pill.green { background: rgba(38, 155, 114, 0.10); color: var(--green); border-color: rgba(38, 155, 114, 0.25); }
+    .pill.blue { background: rgba(91, 101, 232, 0.10); color: var(--accent); border-color: rgba(91, 101, 232, 0.25); }
+    .btn {
+      display: block;
+      width: 100%;
+      text-align: center;
+      text-decoration: none;
+      background: var(--terracotta);
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 15px 18px;
+      border-radius: 14px;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.92; }
+    .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .steps {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    .steps h2 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .step {
+      font-size: 13.5px;
+      color: var(--text);
+      margin-bottom: 8px;
+      line-height: 1.45;
+    }
+    .step span {
+      font-weight: 700;
+      color: var(--accent);
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="brand">
+        <div class="logo-badge" aria-hidden="true">
+          <div class="logo-o"></div>
+          <div class="logo-bar"></div>
+        </div>
+        <div class="brand-name">zaviro</div>
+      </div>
+
+      <h1>Know your attention. Take it back.</h1>
+      <p class="subtitle">
+        Privacy-first Android Attention Intelligence. Track app openings, focus sessions,
+        distraction loops, and smart nudges — 100% locally on your phone.
+      </p>
+
+      <div class="pills">
+        <span class="pill green">100% On-Device</span>
+        <span class="pill blue">Android 10+</span>
+        <span class="pill">Auto-Updates</span>
+        <span class="pill">Zero Ads</span>
+      </div>
+
+      <a id="downloadBtn" class="btn" href="https://github.com/xenon110/01Zaviro/releases/download/v1.0.0/zaviro-v1.0.0.apk">
+        Download zaviro APK
+      </a>
+
+      <div class="meta">
+        <span id="versionText">Latest: v1.0.0</span>
+        <span id="downloadsText">Free Android APK</span>
+      </div>
+
+      <div class="steps">
+        <h2>Quick Install (30 seconds)</h2>
+        <div class="step"><span>1.</span> Tap <strong>Download zaviro APK</strong> above.</div>
+        <div class="step"><span>2.</span> Open the downloaded file &amp; tap <strong>Install</strong>.</div>
+        <div class="step"><span>3.</span> Grant <strong>Usage Access</strong> inside zaviro to start tracking.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (async function () {
+      try {
+        const res = await fetch("https://api.github.com/repos/xenon110/01Zaviro/releases");
+        if (!res.ok) return;
+        const releases = await res.json();
+        if (!Array.isArray(releases) || releases.length === 0) return;
+
+        let totalDownloads = 0;
+        for (const rel of releases) {
+          for (const asset of (rel.assets || [])) {
+            totalDownloads += (asset.download_count || 0);
+          }
+        }
+
+        const latest = releases[0];
+        const apk = (latest.assets || []).find(a => a.name.toLowerCase().endsWith(".apk"));
+        if (apk && apk.browser_download_url) {
+          const btn = document.getElementById("downloadBtn");
+          btn.href = apk.browser_download_url;
+          btn.textContent = "Download zaviro (" + latest.tag_name + ")";
+        }
+        document.getElementById("versionText").textContent = "Latest: " + latest.tag_name;
+        document.getElementById("downloadsText").textContent = totalDownloads + " downloads";
+      } catch (_) {}
+    })();
+  </script>
+</body>
+</html>
