@@ -30,7 +30,10 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -95,6 +98,7 @@ fun TodayScreen(
 ) {
     val state by viewModel.todayState.collectAsState()
     val rewards by viewModel.wellnessRewardsState.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showScoreInfo by remember { mutableStateOf(false) }
@@ -211,6 +215,74 @@ fun TodayScreen(
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = PulseTextPrimary
             )
+        }
+
+        // In-App GitHub Release Update Banner
+        val availableUpdate = updateState.availableUpdate
+        if (availableUpdate != null && !updateState.dismissed) {
+            item {
+                PulseCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = "Update available · v${availableUpdate.versionName}",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PulseAccentBlue
+                            )
+                            Text(
+                                text = availableUpdate.releaseNotes.lineSequence().firstOrNull().orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PulseTextSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (!updateState.isDownloading) {
+                            Text(
+                                text = "Later",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PulseTextSecondary,
+                                modifier = Modifier
+                                    .clickable { viewModel.dismissUpdateBanner() }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                    if (updateState.isDownloading) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        LinearProgressIndicator(
+                            progress = { updateState.downloadProgress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                            color = PulseAccentBlue,
+                            trackColor = PulseSurfaceSubtle
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Downloading ${(updateState.downloadProgress * 100).toInt()}%...",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PulseTextSecondary
+                        )
+                    } else {
+                        updateState.statusMessage?.let { msg ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(text = msg, style = MaterialTheme.typography.labelSmall, color = PulseWarningOrange)
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = { viewModel.startUpdateInstall() },
+                            colors = ButtonDefaults.buttonColors(containerColor = PulseAccentBlue),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Update Now", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
         }
 
         // Permission banner if Usage Access missing

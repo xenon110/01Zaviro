@@ -10,6 +10,8 @@ import com.pulse.app.data.local.entity.HabitLoopEntity
 import com.pulse.app.data.local.entity.UsageSessionEntity
 import com.pulse.app.data.local.entity.UserFeedbackEntity
 import com.pulse.app.data.repository.PulseRepository
+import com.pulse.app.data.update.UpdateInfo
+import com.pulse.app.data.update.UpdateManager
 import com.pulse.app.domain.algorithm.AttentionAnalyzer
 import com.pulse.app.domain.model.AppCategory
 import com.pulse.app.domain.model.AppUsageStat
@@ -77,10 +79,20 @@ data class ReportsUiState(
     val monthlyReport: PeriodReportSummary = PeriodReportSummary(0L, 0, 0, 0L, 0L, null, null, null, null, null, null, emptyList(), emptyList())
 )
 
+data class UpdateUiState(
+    val availableUpdate: UpdateInfo? = null,
+    val isChecking: Boolean = false,
+    val isDownloading: Boolean = false,
+    val downloadProgress: Float = 0f,
+    val statusMessage: String? = null,
+    val dismissed: Boolean = false
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
-    private val repository: PulseRepository
+    private val repository: PulseRepository,
+    private val updateManager: UpdateManager
 ) : ViewModel() {
 
     private val zone = ZoneId.systemDefault()
@@ -114,6 +126,67 @@ class MainViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _permissionRefreshTrigger = MutableStateFlow(0)
+    private val _updateState = MutableStateFlow(UpdateUiState())
+    val updateState: StateFlow<UpdateUiState> = _updateState
+
+    init {
+        checkForUpdates(silent = true)
+    }
+
+    fun checkForUpdates(silent: Boolean = false) {
+        viewModelScope.launch {
+            _updateState.value = _updateState.value.copy(
+                isChecking = true,
+                statusMessage = if (silent) null else "Checking GitHub Releases..."
+            )
+            val info = updateManager.checkForUpdate()
+            _updateState.value = _updateState.value.copy(
+                availableUpdate = info,
+                isChecking = false,
+                dismissed = if (info != null && !silent) false else _updateState.value.dismissed,
+                statusMessage = when {
+                    info != null -> "Update v${info.versionName} available"
+                    silent -> null
+                    else -> "You are on the latest version."
+                }
+            )
+        }
+    }
+
+    fun startUpdateInstall() {
+        val info = _updateState.value.availableUpdate ?: return
+        if (_updateState.value.isDownloading) return
+        viewModelScope.launch {
+            _updateState.value = _updateState.value.copy(
+                isDownloading = true,
+                downloadProgress = 0f,
+                statusMessage = "Downloading v${info.versionName}..."
+            )
+            val file = updateManager.downloadApk(info.apkDownloadUrl) { p ->
+                _updateState.value = _updateState.value.copy(downloadProgress = p)
+            }
+            if (file == null) {
+                _updateState.value = _updateState.value.copy(
+                    isDownloading = false,
+                    statusMessage = "Download failed. Please try again."
+                )
+                return@launch
+            }
+            val started = updateManager.installApk(file)
+            _updateState.value = _updateState.value.copy(
+                isDownloading = false,
+                statusMessage = if (started) {
+                    "Installer opened. Confirm to update."
+                } else {
+                    "Allow 'Install unknown apps' for zaviro, then tap Update Now again."
+                }
+            )
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        _updateState.value = _updateState.value.copy(dismissed = true)
+    }
 
     val todayState: StateFlow<TodayUiState> = _todayDayFlow.flatMapLatest { todayDay ->
         combine(

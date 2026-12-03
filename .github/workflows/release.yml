@@ -1,0 +1,92 @@
+name: Build and Release Signed Zaviro APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version name (e.g. 1.0.1). Leave blank to auto-generate.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Resolve version name and auto-incremented version code
+        id: version
+        shell: bash
+        run: |
+          if [ -n "${{ github.event.inputs.version_name }}" ]; then
+            VNAME="${{ github.event.inputs.version_name }}"
+            TAG="v${VNAME#v}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            TAG="${{ github.ref_name }}"
+            VNAME="${TAG#v}"
+          else
+            VNAME="1.0.${{ github.run_number }}"
+            TAG="v${VNAME}"
+          fi
+          VCODE=$((1 + ${{ github.run_number }}))
+          echo "version_name=${VNAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VCODE}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Decode release keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "ERROR: RELEASE_KEYSTORE_BASE64 secret is not set in GitHub repository settings."
+            exit 1
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/pulse-release.jks
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :app:testReleaseUnitTest --no-daemon
+
+      - name: Build signed release APK
+        env:
+          KEYSTORE_PATH: pulse-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease \
+            -PVERSION_CODE=${{ steps.version.outputs.version_code }} \
+            -PVERSION_NAME=${{ steps.version.outputs.version_name }} \
+            --no-daemon
+
+      - name: Rename release APK
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk \
+             zaviro-${{ steps.version.outputs.tag }}.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: "zaviro ${{ steps.version.outputs.tag }}"
+          generate_release_notes: true
+          files: zaviro-${{ steps.version.outputs.tag }}.apk

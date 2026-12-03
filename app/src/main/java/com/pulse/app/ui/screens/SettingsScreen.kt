@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.pulse.app.BuildConfig
 import com.pulse.app.ui.components.PulseCard
 import com.pulse.app.ui.components.formatClockTime
 import com.pulse.app.ui.onboarding.checkBatteryUnrestricted
@@ -90,6 +91,7 @@ fun SettingsScreen(
     val dailyInsights by viewModel.dailyInsightsEnabled.collectAsState()
     val warnings by viewModel.distractionWarningsEnabled.collectAsState()
     val lastSyncMs by viewModel.lastSyncMs.collectAsState()
+    val updateState by viewModel.updateState.collectAsState()
 
     var hasUsage by remember { mutableStateOf(checkUsageAccess(context)) }
     var hasNotif by remember { mutableStateOf(checkNotifications(context)) }
@@ -281,14 +283,38 @@ fun SettingsScreen(
             }
         }
 
-        // 4. About
+        // 4. About & Updates
         item {
             PulseCard {
                 Text(text = "About zaviro", style = MaterialTheme.typography.titleMedium, color = PulseTextPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(text = "Version 1.0.0 · Know your attention. Take it back.", style = MaterialTheme.typography.bodySmall, color = PulseTextSecondary)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = "Privacy Policy & Terms: All data stays strictly on your device with zero third-party collection.", style = MaterialTheme.typography.bodySmall, color = PulseTextSecondary)
+                Text(
+                    text = "Version ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Know your attention. Take it back.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PulseTextSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                SettingsDivider()
+                val updateSub = when {
+                    updateState.isDownloading -> "Downloading update ${(updateState.downloadProgress * 100).toInt()}%..."
+                    updateState.availableUpdate != null -> "v${updateState.availableUpdate!!.versionName} available · Tap to Update Now"
+                    updateState.isChecking -> "Checking GitHub Releases..."
+                    else -> updateState.statusMessage ?: "Check GitHub Releases for new versions"
+                }
+                SettingsNavRow(
+                    title = if (updateState.availableUpdate != null) "Update Now (v${updateState.availableUpdate!!.versionName})" else "Check for Updates",
+                    subtitle = updateSub,
+                    titleColor = if (updateState.availableUpdate != null) PulseAccentBlue else PulseTextPrimary
+                ) {
+                    if (updateState.availableUpdate != null) {
+                        viewModel.startUpdateInstall()
+                    } else {
+                        viewModel.checkForUpdates(silent = false)
+                    }
+                }
+                SettingsDivider()
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(text = "Privacy Policy & Terms: Usage data stays strictly on your device and auto-deletes after 30 days.", style = MaterialTheme.typography.bodySmall, color = PulseTextSecondary)
             }
         }
 

@@ -14,18 +14,18 @@ android {
         applicationId = "com.pulse.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = (project.findProperty("VERSION_CODE")?.toString()?.toIntOrNull() ?: 1)
+        versionName = (project.findProperty("VERSION_NAME")?.toString()?.takeIf { it.isNotBlank() } ?: "1.0.0")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("release") {
-            storeFile = file("pulse-release.jks")
-            storePassword = "pulse2026"
-            keyAlias = "pulse"
-            keyPassword = "pulse2026"
+            storeFile = file(System.getenv("KEYSTORE_PATH") ?: "pulse-release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "pulse2026"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "pulse"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "pulse2026"
             enableV1Signing = true
             enableV2Signing = true
         }
@@ -57,6 +57,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
