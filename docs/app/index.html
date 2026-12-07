@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <title>zaviro — Focus &amp; Attention</title>
+
+  <!-- iOS Web App / Home Screen support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="zaviro" />
+  <meta name="theme-color" content="#0B0D10" />
+
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon-180.png" alt="zaviro" class="brand-icon" />
+        <div>
+          <div class="brand-title">zaviro</div>
+          <div class="brand-sub" id="todayDateLabel">Today</div>
+        </div>
+      </div>
+      <div class="score-pill" id="headerScorePill">Score: --</div>
+    </header>
+
+    <div id="iosInstallBanner" class="install-banner hidden">
+      <div class="install-text">
+        <strong>Install on iPhone:</strong> Tap <strong>Share</strong> (square with arrow) then <strong>Add to Home Screen</strong>.
+      </div>
+      <button id="dismissInstallBtn" class="icon-close" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <main class="content">
+      <!-- TAB 1: FOCUS -->
+      <section id="tab-focus" class="tab-panel active">
+        <div class="card hero-card">
+          <div class="preset-row" id="presetRow">
+            <button class="chip active" data-mins="25">25m Deep</button>
+            <button class="chip" data-mins="15">15m Sprint</button>
+            <button class="chip" data-mins="45">45m Flow</button>
+            <button class="chip" data-mins="5">5m Reset</button>
+          </div>
+
+          <div class="ring-wrap">
+            <svg class="progress-ring" viewBox="0 0 220 220">
+              <circle class="ring-track" cx="110" cy="110" r="94" />
+              <circle class="ring-fill" id="timerRing" cx="110" cy="110" r="94" />
+            </svg>
+            <div class="ring-center">
+              <div class="timer-display" id="timerDisplay">25:00</div>
+              <div class="timer-status" id="timerStatus">Ready to focus</div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="startPauseBtn" class="btn btn-green">Start Focus</button>
+            <button id="resetTimerBtn" class="btn btn-subtle">Reset</button>
+          </div>
+        </div>
+
+        <div class="card stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Focused Today</div>
+            <div class="stat-val green" id="focusedTodayVal">0m</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Distractions</div>
+            <div class="stat-val orange" id="distractionsTodayVal">0m</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Urges Resisted</div>
+            <div class="stat-val" id="resistedTodayVal">0</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Impulse Check-In</span>
+            <span class="badge orange">Live Guard</span>
+          </div>
+          <p class="muted-text">Felt the urge to open Reels, Shorts, or Social Media? Log it here instead.</p>
+          <div class="btn-row">
+            <button id="resistedBtn" class="btn btn-green-outline">Resisted Urge (+1)</button>
+            <button id="slippedBtn" class="btn btn-orange-outline">Got Distracted (+5m)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LOG -->
+      <section id="tab-log" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <span>Quick Log</span>
+            <span class="badge green">On-Device</span>
+          </div>
+          <p class="muted-text">iOS keeps other apps' usage private from web apps. Log sessions or social time in one tap:</p>
+
+          <div class="quick-grid">
+            <button class="quick-tile green" data-type="focus" data-mins="25" data-label="Deep Work">
+              <strong>+25m Focus</strong>
+              <span>Deep Work</span>
+            </button>
+            <button class="quick-tile green" data-type="focus" data-mins="15" data-label="Study / Reading">
+              <strong>+15m Focus</strong>
+              <span>Study / Reading</span>
+            </button>
+            <button class="quick-tile orange" data-type="distract" data-mins="10" data-label="Instagram / Reels">
+              <strong>+10m Distract</strong>
+              <span>Instagram / Reels</span>
+            </button>
+            <button class="quick-tile orange" data-type="distract" data-mins="15" data-label="YouTube / Shorts">
+              <strong>+15m Distract</strong>
+              <span>YouTube / Shorts</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Today's Activity</span>
+            <button id="clearTodayBtn" class="text-btn">Clear Today</button>
+          </div>
+          <div id="activityList" class="activity-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: INSIGHTS -->
+      <section id="tab-insights" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <span>Attention Score</span>
+            <span class="badge green" id="streakBadge">0d Streak</span>
+          </div>
+          <div class="big-score" id="insightsScore">--</div>
+          <div class="progress-bar-wrap">
+            <div class="progress-bar-fill" id="goalProgressFill"></div>
+          </div>
+          <div class="muted-text" id="goalProgressLabel">0 / 90m daily focus goal</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Last 7 Days</span>
+            <span class="badge">Focus vs Distract</span>
+          </div>
+          <div id="weekBars" class="week-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>Attention Coaching</span></div>
+          <p class="muted-text" id="coachTip">Start one 25-minute focus block to build momentum.</p>
+        </div>
+      </section>
+
+      <!-- TAB 4: GOALS -->
+      <section id="tab-goals" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <span>Daily Targets</span>
+            <span class="badge orange">Custom</span>
+          </div>
+
+          <label class="field">
+            <span>Daily Focus Goal (minutes)</span>
+            <input type="number" id="focusGoalInput" min="15" max="480" step="15" />
+          </label>
+
+          <label class="field">
+            <span>Distraction Limit (minutes)</span>
+            <input type="number" id="distractLimitInput" min="10" max="300" step="5" />
+          </label>
+
+          <button id="saveGoalsBtn" class="btn btn-green">Save Goals</button>
+          <div id="goalsSavedMsg" class="saved-msg hidden">Goals updated!</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>About iPhone Edition</span></div>
+          <p class="muted-text">
+            This is the <strong>zaviro iOS Web App (PWA)</strong>. All focus sessions, logs, and goals are stored privately on your iPhone using local storage and work offline.
+          </p>
+          <div style="margin-top: 12px;">
+            <a href="../" class="btn btn-subtle">Back to zaviro Download Page</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="focus">Focus</button>
+      <button class="nav-btn" data-tab="log">Log</button>
+      <button class="nav-btn" data-tab="insights">Insights</button>
+      <button class="nav-btn" data-tab="goals">Goals</button>
+    </nav>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
