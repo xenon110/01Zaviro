@@ -88,7 +88,7 @@ import kotlin.math.sin
 
 fun categoryColor(category: AppCategory): Color = when (category) {
     AppCategory.FOCUS -> PulseFocusGreen
-    AppCategory.UTILITY -> PulseAccentBlue
+    AppCategory.UTILITY -> Color(0xFF0F766E)
     AppCategory.SOCIAL -> PulseSocialPurple
     AppCategory.DISTRACTING -> PulseWarningOrange
 }

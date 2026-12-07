@@ -76,7 +76,7 @@ import com.pulse.app.ui.theme.PulseWarningOrange
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val ZaviroTerracotta = Color(0xFFB04424)
+private val ZaviroTerracotta = Color(0xFFF97316)
 private val ZaviroCream = Color(0xFFFAF6EE)
 
 @Composable

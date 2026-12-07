@@ -2,17 +2,18 @@ package com.pulse.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val PulseLightColorScheme = lightColorScheme(
+private val PulseDarkColorScheme = darkColorScheme(
     primary = PulseAccentBlue,
     onPrimary = Color.White,
-    secondary = PulseAccentSoft,
+    secondary = PulseWarningOrange,
+    onSecondary = Color.White,
     background = PulseBackground,
     onBackground = PulseTextPrimary,
     surface = PulseSurface,
@@ -33,14 +34,14 @@ fun PulseTheme(
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = true
-                controller.isAppearanceLightNavigationBars = true
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
             }
         }
     }
 
     MaterialTheme(
-        colorScheme = PulseLightColorScheme,
+        colorScheme = PulseDarkColorScheme,
         typography = PulseTypography,
         content = content
     )

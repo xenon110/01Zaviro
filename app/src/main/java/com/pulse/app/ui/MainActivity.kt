@@ -18,14 +18,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(
-                PulseBackground.toArgb(),
-                PulseBackground.toArgb()
-            ),
-            navigationBarStyle = SystemBarStyle.light(
-                PulseSurface.toArgb(),
-                PulseSurface.toArgb()
-            )
+            statusBarStyle = SystemBarStyle.dark(PulseBackground.toArgb()),
+            navigationBarStyle = SystemBarStyle.dark(PulseSurface.toArgb())
         )
         setContent {
             PulseTheme {

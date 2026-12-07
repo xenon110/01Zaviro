@@ -2,19 +2,19 @@ package com.pulse.app.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// zaviro Clean Light Design System with Balanced Tinted Canvas
-val PulseBackground = Color(0xFFEDF0F7)      // Soft cool-slate tinted canvas so white cards pop
-val PulseSurface = Color(0xFFFFFFFF)         // Card background
-val PulseSurfaceSubtle = Color(0xFFE3E7F1)   // Subtle track / chip background
-val PulseBorder = Color(0xFFDCE1EC)          // Crisp subtle border
+// zaviro Dark Design System (Black, Emerald Green, and Amber Orange)
+val PulseBackground = Color(0xFF0B0D10)      // Deep pitch black-charcoal canvas
+val PulseSurface = Color(0xFF14181F)         // Elevated dark card background
+val PulseSurfaceSubtle = Color(0xFF1E242E)   // Subtle dark track / chip background
+val PulseBorder = Color(0xFF28303D)          // Crisp dark border
 
-val PulseTextPrimary = Color(0xFF191D24)     // Primary text
-val PulseTextSecondary = Color(0xFF6B7380)   // Secondary text (higher legibility on tinted bg)
-val PulseTextTertiary = Color(0xFF98A0AE)    // Muted metadata
+val PulseTextPrimary = Color(0xFFF3F5F8)     // Crisp off-white primary text
+val PulseTextSecondary = Color(0xFF9AA3B2)   // Muted grey secondary text
+val PulseTextTertiary = Color(0xFF6B7280)    // Dimmed metadata
 
-val PulseAccentBlue = Color(0xFF5B65E8)      // Primary accent (Indigo-Blue)
-val PulseAccentSoft = Color(0xFFA7A9F5)      // Secondary accent
-val PulseFocusGreen = Color(0xFF269B72)      // Productive
-val PulseSocialPurple = Color(0xFF8B5CF6)    // Social & Chat
-val PulseWarningOrange = Color(0xFFE8A34A)   // Distraction / Warning
-val PulseDistractRed = Color(0xFFE16C6C)     // Negative / High Intensity
+val PulseAccentBlue = Color(0xFF22C55E)      // Primary accent (Vibrant Emerald Green)
+val PulseAccentSoft = Color(0xFF4ADE80)      // Soft mint green accent
+val PulseFocusGreen = Color(0xFF16A34A)      // Productive / Positive (Rich Green)
+val PulseSocialPurple = Color(0xFFD97706)    // Social & Chat (Warm Amber)
+val PulseWarningOrange = Color(0xFFEA580C)   // Distraction / Warning / Streaks (Vibrant Orange)
+val PulseDistractRed = Color(0xFFEF4444)     // Destructive / High Intensity Red

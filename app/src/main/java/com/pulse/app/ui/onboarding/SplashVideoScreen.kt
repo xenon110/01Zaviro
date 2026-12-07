@@ -44,7 +44,7 @@ import com.pulse.app.ui.theme.PulseTextSecondary
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val SplashTerracotta = Color(0xFFB04424)
+private val SplashTerracotta = Color(0xFFF97316)
 
 @Composable
 fun SplashVideoScreen(
