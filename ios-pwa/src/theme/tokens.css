@@ -1,0 +1,265 @@
+/* Exact Design Tokens from com.pulse.app.ui.theme (Color.kt, Theme.kt, Type.kt) */
+:root {
+  --pulse-bg: #0B0D10;
+  --pulse-surface: #14181F;
+  --pulse-surface-subtle: #1E242E;
+  --pulse-border: #28303D;
+
+  --pulse-text-primary: #F3F5F8;
+  --pulse-text-secondary: #9AA3B2;
+  --pulse-text-tertiary: #6B7280;
+
+  --pulse-accent-blue: #22C55E;
+  --pulse-accent-soft: #4ADE80;
+  --pulse-focus-green: #16A34A;
+  --pulse-utility-teal: #0F766E;
+  --pulse-social-purple: #D97706;
+  --pulse-warning-orange: #EA580C;
+  --pulse-distract-red: #EF4444;
+
+  --zaviro-terracotta: #F97316;
+  --zaviro-badge-bg: #B04424;
+  --zaviro-cream: #FAF6EE;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  background-color: var(--pulse-bg);
+  color: var(--pulse-text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100dvh;
+  overflow-x: hidden;
+}
+
+.app-frame {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--pulse-bg);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.screen-scroll {
+  flex: 1;
+  padding: calc(12px + var(--safe-top)) 20px calc(88px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.screen-scroll.no-bottom-bar {
+  padding-bottom: calc(28px + var(--safe-bottom));
+}
+
+/* Typography matching Type.kt */
+.t-display-small { font-size: 26px; font-weight: 700; line-height: 32px; letter-spacing: -0.4px; }
+.t-title-large { font-size: 20px; font-weight: 600; line-height: 26px; }
+.t-title-medium { font-size: 16px; font-weight: 600; line-height: 22px; }
+.t-title-small { font-size: 14px; font-weight: 600; line-height: 20px; }
+.t-body-large { font-size: 15px; font-weight: 400; line-height: 22px; }
+.t-body-medium { font-size: 14px; font-weight: 400; line-height: 20px; }
+.t-body-small { font-size: 12px; font-weight: 400; line-height: 17px; }
+.t-label-small { font-size: 11px; font-weight: 500; line-height: 14px; }
+
+/* Reusable PulseComponents */
+.pulse-card {
+  width: 100%;
+  background: var(--pulse-surface);
+  border: 1px solid var(--pulse-border);
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.pulse-primary-btn {
+  width: 100%;
+  height: 50px;
+  border-radius: 13px;
+  border: none;
+  background: var(--pulse-accent-blue);
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: opacity 0.15s ease;
+}
+
+.pulse-primary-btn:disabled {
+  background: var(--pulse-border);
+  color: var(--pulse-text-secondary);
+  cursor: not-allowed;
+}
+
+.pulse-primary-btn:active:not(:disabled) {
+  opacity: 0.88;
+}
+
+.pulse-topbar {
+  padding: 8px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pulse-topbar-title {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--pulse-text-primary);
+  line-height: 28px;
+}
+
+.pulse-topbar-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--pulse-text-secondary);
+  line-height: 18px;
+}
+
+.pulse-bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 480px;
+  background: var(--pulse-surface);
+  border-top: 1px solid var(--pulse-border);
+  padding: 6px 8px calc(6px + var(--safe-bottom));
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  z-index: 40;
+}
+
+.pulse-nav-item {
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--pulse-text-secondary);
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.pulse-nav-item.active {
+  background: rgba(34, 197, 94, 0.12);
+  color: var(--pulse-accent-blue);
+  font-weight: 600;
+}
+
+.circle-back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--pulse-surface);
+  border: 1px solid var(--pulse-border);
+  color: var(--pulse-text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.chip-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.chip-row::-webkit-scrollbar { display: none; }
+
+.filter-chip {
+  padding: 6px 13px;
+  border-radius: 20px;
+  border: 1px solid var(--pulse-border);
+  background: var(--pulse-surface);
+  color: var(--pulse-text-secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chip.active {
+  background: rgba(34, 197, 94, 0.14);
+  color: var(--pulse-accent-blue);
+  border-color: var(--pulse-accent-blue);
+}
+
+.search-box {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--pulse-surface);
+  border: 1px solid var(--pulse-border);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+}
+
+.search-box input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--pulse-text-primary);
+  font-size: 14px;
+}
+
+.search-box input::placeholder {
+  color: var(--pulse-text-tertiary);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 100;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--pulse-surface);
+  border: 1px solid var(--pulse-border);
+  border-radius: 20px;
+  padding: 20px;
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+
+@keyframes pulseRing {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+
+.pulse-animate {
+  animation: pulseRing 2.2s ease-in-out infinite;
+}
