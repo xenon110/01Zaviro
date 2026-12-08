@@ -26,6 +26,7 @@ class PreferencesManager(private val context: Context) {
         val DAILY_INSIGHTS_ENABLED = booleanPreferencesKey("daily_insights_enabled")
         val DISTRACTION_WARNINGS_ENABLED = booleanPreferencesKey("distraction_warnings_enabled")
         val STUDY_KEYWORDS = stringPreferencesKey("study_keywords")
+        val DISTRACT_KEYWORDS = stringPreferencesKey("distract_keywords")
     }
 
     val isOnboardingCompleted: Flow<Boolean> = context.pulseDataStore.data
@@ -62,6 +63,14 @@ class PreferencesManager(private val context: Context) {
 
     suspend fun setStudyKeywordsRaw(raw: String) {
         context.pulseDataStore.edit { it[Keys.STUDY_KEYWORDS] = raw }
+    }
+
+    val distractKeywordsRaw: Flow<String> = context.pulseDataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[Keys.DISTRACT_KEYWORDS] ?: "" }
+
+    suspend fun setDistractKeywordsRaw(raw: String) {
+        context.pulseDataStore.edit { it[Keys.DISTRACT_KEYWORDS] = raw }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {

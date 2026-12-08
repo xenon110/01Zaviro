@@ -60,6 +60,7 @@ import com.pulse.app.ui.viewmodel.MainViewModel
 fun ReportsScreen(
     viewModel: MainViewModel,
     onNavigateToAppDetail: (String) -> Unit,
+    onOpenVisualAnalytics: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.reportsState.collectAsState()
@@ -114,6 +115,23 @@ fun ReportsScreen(
                         )
                     }
                 }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(PulseAccentBlue)
+                    .clickable(onClick = onOpenVisualAnalytics)
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Visual Charts & Deep Graphs →",
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp),
+                    color = Color.White
+                )
             }
         }
 

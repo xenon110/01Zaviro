@@ -298,7 +298,7 @@ fun AppDetailScreen(
                                         SessionContextTag.STUDY.name -> SessionContextTag.DISTRACTION.name
                                         else -> null
                                     }
-                                    val nextDetail = if (nextTag != null) "Manual tag" else null
+                                    val nextDetail = if (nextTag != null) (session.contextDetail ?: "Manual tag") else null
                                     viewModel.updateSessionContext(session.id, nextTag, nextDetail)
                                 }
                                 .padding(vertical = 7.dp),

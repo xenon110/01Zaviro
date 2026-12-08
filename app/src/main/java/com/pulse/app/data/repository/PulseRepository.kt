@@ -202,17 +202,24 @@ class PulseRepository @Inject constructor(
             if (timeline.sessions.isNotEmpty()) {
                 val workStart = prefs.workStartHour.first()
                 val workEnd = prefs.workEndHour.first()
-                val customKeywords = prefs.studyKeywordsRaw.first()
+                val customStudy = prefs.studyKeywordsRaw.first()
                     .split(",")
                     .map { it.trim() }
                     .filter { it.isNotEmpty() }
-                val keywords = (ContextClassifier.DEFAULT_STUDY_KEYWORDS + customKeywords).distinct()
+                val customDistract = prefs.distractKeywordsRaw.first()
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                val keywords = (ContextClassifier.DEFAULT_STUDY_KEYWORDS + customStudy).distinct()
+                val baselineHistory = dao.getSessionsSince(now - 14L * 24L * 3600_000L)
                 val classifiedSessions = ContextClassifier.classifySessions(
                     sessions = timeline.sessions,
                     appMap = appMap,
                     workStartHour = workStart,
                     workEndHour = workEnd,
                     studyKeywords = keywords,
+                    distractKeywords = customDistract,
+                    baselineHistory = baselineHistory,
                     zoneId = zone
                 )
                 dao.insertSessions(classifiedSessions)
@@ -460,6 +467,23 @@ class PulseRepository @Inject constructor(
 
     suspend fun updateSessionContext(sessionId: Long, tag: String?, detail: String?) = withContext(Dispatchers.IO) {
         dao.updateSessionContext(sessionId, tag, detail)
+        // Self-learning: if session has a detected label/domain/title, remember it for future sessions
+        if (tag != null && !detail.isNullOrBlank() && detail != "Manual tag") {
+            val token = detail.substringAfter(":", detail).trim().lowercase()
+            if (token.length in 3..36) {
+                if (tag == "STUDY") {
+                    val existing = prefs.studyKeywordsRaw.first().split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+                    if (token !in existing) {
+                        prefs.setStudyKeywordsRaw((existing + token).joinToString(", "))
+                    }
+                } else if (tag == "DISTRACTION") {
+                    val existing = prefs.distractKeywordsRaw.first().split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+                    if (token !in existing) {
+                        prefs.setDistractKeywordsRaw((existing + token).joinToString(", "))
+                    }
+                }
+            }
+        }
     }
 
     suspend fun resetAllSettingsAndData() = withContext(Dispatchers.IO) {

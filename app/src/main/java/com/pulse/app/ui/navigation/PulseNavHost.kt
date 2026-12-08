@@ -55,6 +55,7 @@ import com.pulse.app.ui.screens.PatternsScreen
 import com.pulse.app.ui.screens.ReportsScreen
 import com.pulse.app.ui.screens.SettingsScreen
 import com.pulse.app.ui.screens.TodayScreen
+import com.pulse.app.ui.screens.VisualAnalyticsScreen
 import com.pulse.app.ui.theme.PulseAccentBlue
 import com.pulse.app.ui.theme.PulseBorder
 import com.pulse.app.ui.theme.PulseSurface
@@ -231,7 +232,14 @@ fun PulseNavHost(
             composable(PulseTab.Reports.route) {
                 ReportsScreen(
                     viewModel = viewModel,
-                    onNavigateToAppDetail = { pkg -> navController.navigate("app_detail/$pkg") }
+                    onNavigateToAppDetail = { pkg -> navController.navigate("app_detail/$pkg") },
+                    onOpenVisualAnalytics = { navController.navigate("visual_analytics") }
+                )
+            }
+            composable("visual_analytics") {
+                VisualAnalyticsScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable("apps") {

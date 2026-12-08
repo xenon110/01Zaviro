@@ -62,11 +62,29 @@ object ContextClassifier {
         workStartHour: Int,
         workEndHour: Int,
         studyKeywords: List<String> = DEFAULT_STUDY_KEYWORDS,
+        distractKeywords: List<String> = emptyList(),
+        baselineHistory: List<UsageSessionEntity> = emptyList(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): List<UsageSessionEntity> {
         if (sessions.isEmpty()) return sessions
         val sorted = sessions.sortedBy { it.startTime }
-        val normalizedKeywords = studyKeywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val normalizedStudy = studyKeywords.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val normalizedDistract = (DISTRACTION_KEYWORDS + distractKeywords.map { it.trim().lowercase() })
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+        // Personal 14-day rolling baseline per app (adaptive thresholds)
+        val historySource = if (baselineHistory.isNotEmpty()) baselineHistory else sorted
+        val appBaselines: Map<String, Pair<Long, Long>> = historySource
+            .groupBy { it.packageName }
+            .mapValues { (_, list) ->
+                val durs = list.map { it.duration }.sorted()
+                val p25 = durs.getOrElse((durs.size * 0.25).toInt()) { 3 * 60_000L }
+                val p75 = durs.getOrElse((durs.size * 0.75).toInt()) { 15 * 60_000L }
+                val shortThresh = p25.coerceIn(60_000L, 4 * 60_000L)
+                val studyThresh = p75.coerceIn(10 * 60_000L, 25 * 60_000L)
+                shortThresh to studyThresh
+            }
 
         return sorted.mapIndexed { idx, s ->
             // Respect already-tagged sessions unless we have no tag yet
@@ -109,10 +127,10 @@ object ContextClassifier {
             if (mediaMatches.isNotEmpty()) {
                 val latestMedia = mediaMatches.last()
                 val text = "${latestMedia.title} ${latestMedia.artistOrChannel.orEmpty()}".lowercase()
-                val isStudyMedia = normalizedKeywords.any { text.contains(it) } ||
-                    (latestMedia.durationMs >= 15 * 60_000L && DISTRACTION_KEYWORDS.none { text.contains(it) })
+                val isStudyMedia = normalizedStudy.any { text.contains(it) } ||
+                    (latestMedia.durationMs >= 15 * 60_000L && normalizedDistract.none { text.contains(it) })
                 val isShortMedia = (latestMedia.durationMs in 1L..120_000L) ||
-                    DISTRACTION_KEYWORDS.any { text.contains(it) }
+                    normalizedDistract.any { text.contains(it) }
 
                 when {
                     isStudyMedia -> {
@@ -130,7 +148,7 @@ object ContextClassifier {
                 }
             }
 
-            // Method 3: Context-Chain + Behavioral Signature for mixed-purpose apps
+            // Method 3: Context-Chain + Personal Rolling Baseline for mixed-purpose apps
             if (isMixedPurposeApp(s.packageName, appName)) {
                 val hr = Instant.ofEpochMilli(s.startTime).atZone(zoneId).hour
                 val inWorkHours = if (workStartHour <= workEndHour) {
@@ -139,6 +157,7 @@ object ContextClassifier {
                     hr >= workStartHour || hr <= workEndHour
                 }
                 val isLateNight = hr >= 23 || hr < 5
+                val (shortThresh, studyThresh) = appBaselines[s.packageName] ?: (3 * 60_000L to 15 * 60_000L)
 
                 val prev = sorted.getOrNull(idx - 1)
                 val next = sorted.getOrNull(idx + 1)
@@ -152,11 +171,11 @@ object ContextClassifier {
                 val recentRapidCount = sorted.count { other ->
                     other.packageName == s.packageName &&
                         kotlin.math.abs(other.startTime - s.startTime) <= 15 * 60_000L &&
-                        other.duration < 3 * 60_000L
+                        other.duration < shortThresh
                 }
 
                 when {
-                    s.duration >= 15 * 60_000L && (prevIsFocus || nextIsFocus || inWorkHours) -> {
+                    s.duration >= studyThresh && (prevIsFocus || nextIsFocus || inWorkHours) -> {
                         val mins = (s.duration / 60_000L).toInt()
                         val detail = if (prevIsFocus || nextIsFocus) "Study loop (${mins}m)" else "Long session (${mins}m)"
                         return@mapIndexed s.copy(
@@ -164,7 +183,7 @@ object ContextClassifier {
                             contextDetail = detail
                         )
                     }
-                    (s.duration < 3 * 60_000L && (s.wasUnlockAssociated || recentRapidCount >= 3)) ||
+                    (s.duration < shortThresh && (s.wasUnlockAssociated || recentRapidCount >= 3)) ||
                         (isLateNight && s.duration >= 60_000L) -> {
                         val detail = if (isLateNight) "Late-night session" else "Short rapid opens"
                         return@mapIndexed s.copy(
