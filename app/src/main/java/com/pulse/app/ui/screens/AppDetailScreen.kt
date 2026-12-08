@@ -49,7 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.pulse.app.domain.algorithm.ContextClassifier
 import com.pulse.app.domain.model.AppCategory
+import com.pulse.app.domain.model.SessionContextTag
 import com.pulse.app.ui.components.AppIconAvatar
 import com.pulse.app.ui.components.PulseCard
 import com.pulse.app.ui.components.categoryColor
@@ -239,6 +241,15 @@ fun AppDetailScreen(
                     MetricChip(Modifier.weight(1f), "Shortest", formatDurationShort(shortestMs))
                     MetricChip(Modifier.weight(1f), "Sessions", "$openingsCount")
                 }
+                val studyMs = appSessions.filter { it.contextTag == SessionContextTag.STUDY.name }.sumOf { it.duration }
+                val distMs = appSessions.filter { it.contextTag == SessionContextTag.DISTRACTION.name }.sumOf { it.duration }
+                if (studyMs > 0L || distMs > 0L || ContextClassifier.isMixedPurposeApp(packageName, appName)) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricChip(Modifier.weight(1f), "Study context", formatDurationShort(studyMs))
+                        MetricChip(Modifier.weight(1f), "Distract context", formatDurationShort(distMs))
+                    }
+                }
             }
         }
 
@@ -268,12 +279,55 @@ fun AppDetailScreen(
                     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(PulseBorder))
                     val displayed = if (showAllSessions) appSessions else appSessions.take(6)
                     displayed.forEachIndexed { idx, session ->
+                        val tagColor = when (session.contextTag) {
+                            SessionContextTag.STUDY.name -> PulseFocusGreen
+                            SessionContextTag.DISTRACTION.name -> PulseWarningOrange
+                            else -> PulseTextSecondary
+                        }
+                        val tagLabel = when (session.contextTag) {
+                            SessionContextTag.STUDY.name -> "Study"
+                            SessionContextTag.DISTRACTION.name -> "Distract"
+                            else -> null
+                        }
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val nextTag = when (session.contextTag) {
+                                        null -> SessionContextTag.STUDY.name
+                                        SessionContextTag.STUDY.name -> SessionContextTag.DISTRACTION.name
+                                        else -> null
+                                    }
+                                    val nextDetail = if (nextTag != null) "Manual tag" else null
+                                    viewModel.updateSessionContext(session.id, nextTag, nextDetail)
+                                }
+                                .padding(vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("${idx + 1}", style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary, modifier = Modifier.width(28.dp))
-                            Text(formatClockTime(session.startTime), style = MaterialTheme.typography.bodySmall, color = PulseTextPrimary, modifier = Modifier.weight(1f))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(formatClockTime(session.startTime), style = MaterialTheme.typography.bodySmall, color = PulseTextPrimary)
+                                if (!session.contextDetail.isNullOrBlank()) {
+                                    Text(
+                                        text = session.contextDetail,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tagColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                            if (tagLabel != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(tagColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                ) {
+                                    Text(tagLabel, style = MaterialTheme.typography.labelSmall, color = tagColor)
+                                }
+                            }
                             Text(formatDurationShort(session.duration), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = PulseTextPrimary)
                         }
                         if (idx < displayed.lastIndex) {

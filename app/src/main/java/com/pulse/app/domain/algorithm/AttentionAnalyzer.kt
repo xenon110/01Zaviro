@@ -203,8 +203,8 @@ object AttentionAnalyzer {
         val totalMs = daySessions.sumOf { it.duration }
         val (coverage, _) = computeConfidence(daySessions.size, totalMs)
 
-        val focusMs = daySessions.filter { appMap[it.packageName]?.category == AppCategory.FOCUS }.sumOf { it.duration }
-        val distractMs = daySessions.filter { appMap[it.packageName]?.category == AppCategory.DISTRACTING }.sumOf { it.duration }
+        val focusMs = daySessions.filter { ContextClassifier.effectiveCategory(it, appMap) == AppCategory.FOCUS }.sumOf { it.duration }
+        val distractMs = daySessions.filter { ContextClassifier.effectiveCategory(it, appMap) == AppCategory.DISTRACTING }.sumOf { it.duration }
         val activeTotal = (focusMs + distractMs).coerceAtLeast(1L)
 
         // 1. Focus Depth (0-100): ratio of focus vs distracting time
@@ -212,7 +212,7 @@ object AttentionAnalyzer {
 
         // 2. Attention Span (0-100): median focus session vs 30m target
         val focusDurations = daySessions
-            .filter { appMap[it.packageName]?.category == AppCategory.FOCUS }
+            .filter { ContextClassifier.effectiveCategory(it, appMap) == AppCategory.FOCUS }
             .map { it.duration / 60_000f }
             .sorted()
         val medianFocusMin = if (focusDurations.isNotEmpty()) focusDurations[focusDurations.size / 2] else 0f
@@ -220,7 +220,7 @@ object AttentionAnalyzer {
 
         // 3. Reflex Shield (0-100): penalty for unlock-associated distracting opens
         val unlockDistracts = daySessions.count {
-            it.wasUnlockAssociated && appMap[it.packageName]?.category == AppCategory.DISTRACTING
+            it.wasUnlockAssociated && ContextClassifier.effectiveCategory(it, appMap) == AppCategory.DISTRACTING
         }
         val reflexShield = (100 - unlockDistracts * 10).coerceIn(15, 100)
 

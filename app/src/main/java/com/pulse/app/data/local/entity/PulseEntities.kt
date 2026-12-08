@@ -37,7 +37,9 @@ data class UsageSessionEntity(
     val previousPackage: String? = null,
     val nextPackage: String? = null,
     val sequenceId: Long = 0,
-    val wasUnlockAssociated: Boolean = false
+    val wasUnlockAssociated: Boolean = false,
+    val contextTag: String? = null,
+    val contextDetail: String? = null
 )
 
 @Entity(

@@ -1,10 +1,13 @@
 package com.pulse.app.ui.screens
 
 import android.Manifest
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.TextUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -55,6 +59,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pulse.app.BuildConfig
+import com.pulse.app.domain.algorithm.ContextClassifier
+import com.pulse.app.service.PulseAccessibilityService
+import com.pulse.app.service.PulseNotificationListenerService
 import com.pulse.app.ui.components.PulseCard
 import com.pulse.app.ui.components.formatClockTime
 import com.pulse.app.ui.onboarding.checkBatteryUnrestricted
@@ -91,15 +98,19 @@ fun SettingsScreen(
     val dailyInsights by viewModel.dailyInsightsEnabled.collectAsState()
     val warnings by viewModel.distractionWarningsEnabled.collectAsState()
     val lastSyncMs by viewModel.lastSyncMs.collectAsState()
+    val studyKeywordsRaw by viewModel.studyKeywordsRaw.collectAsState()
     val updateState by viewModel.updateState.collectAsState()
 
     var hasUsage by remember { mutableStateOf(checkUsageAccess(context)) }
     var hasNotif by remember { mutableStateOf(checkNotifications(context)) }
     var hasBattery by remember { mutableStateOf(checkBatteryUnrestricted(context)) }
+    var hasAccessibility by remember { mutableStateOf(checkAccessibilityEnabled(context)) }
+    var hasNotifListener by remember { mutableStateOf(checkNotificationListenerEnabled(context)) }
 
     var showDeleteHistoryConfirm by remember { mutableStateOf(false) }
     var showResetAllConfirm by remember { mutableStateOf(false) }
     var showHoursDialog by remember { mutableStateOf(false) }
+    var showKeywordsDialog by remember { mutableStateOf(false) }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -140,6 +151,8 @@ fun SettingsScreen(
                 hasUsage = checkUsageAccess(context)
                 hasNotif = checkNotifications(context)
                 hasBattery = checkBatteryUnrestricted(context)
+                hasAccessibility = checkAccessibilityEnabled(context)
+                hasNotifListener = checkNotificationListenerEnabled(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -235,6 +248,18 @@ fun SettingsScreen(
                         }
                     }
                 }
+                SettingsDivider()
+                PermissionRow("Smart Context (Shorts / URLs)", hasAccessibility) {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+                SettingsDivider()
+                PermissionRow("Media Title Detection", hasNotifListener) {
+                    runCatching {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
             }
         }
 
@@ -247,6 +272,11 @@ fun SettingsScreen(
                 SettingsNavRow("Manage App Groups", "Productive, Normal, Social & Distraction apps", onClick = onNavigateToAppCategories)
                 SettingsDivider()
                 SettingsNavRow("Work / Focus Hours", "%02d:00 – %02d:00".format(workStart, workEnd)) { showHoursDialog = true }
+                SettingsDivider()
+                SettingsNavRow(
+                    "Study Keywords & Domains",
+                    if (studyKeywordsRaw.isBlank()) "Default study list + custom words" else studyKeywordsRaw
+                ) { showKeywordsDialog = true }
                 SettingsDivider()
                 SettingsSwitchRow("Daily Limit Alerts", "Notify when an app reaches its daily warning limit", warnings) { enabled ->
                     viewModel.saveRoutineConfig(workStart, workEnd, dailyInsights, enabled)
@@ -387,6 +417,42 @@ fun SettingsScreen(
         )
     }
 
+    if (showKeywordsDialog) {
+        var keywordsInput by remember(studyKeywordsRaw) { mutableStateOf(studyKeywordsRaw) }
+        AlertDialog(
+            onDismissRequest = { showKeywordsDialog = false },
+            containerColor = PulseSurface,
+            title = { Text("Study Keywords & Domains", color = PulseTextPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Comma-separated keywords or domains (in addition to defaults like lecture, tutorial, github.com, coursera.org) used to mark YouTube/browser sessions as Study.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = PulseTextSecondary
+                    )
+                    OutlinedTextField(
+                        value = keywordsInput,
+                        onValueChange = { keywordsInput = it },
+                        placeholder = { Text("e.g. physics, calculus, udemy.com", color = PulseTextSecondary) },
+                        singleLine = false,
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.saveStudyKeywords(keywordsInput.trim())
+                    showKeywordsDialog = false
+                    Toast.makeText(context, "Study keywords saved.", Toast.LENGTH_SHORT).show()
+                }) { Text("Save", color = PulseAccentBlue) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showKeywordsDialog = false }) { Text("Cancel", color = PulseTextSecondary) }
+            }
+        )
+    }
+
     if (showDeleteHistoryConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteHistoryConfirm = false },
@@ -470,4 +536,27 @@ private fun SettingsNavRow(title: String, subtitle: String, titleColor: Color = 
 @Composable
 private fun SettingsDivider() {
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(PulseBorder))
+}
+
+private fun checkAccessibilityEnabled(context: Context): Boolean {
+    val expected = ComponentName(context, PulseAccessibilityService::class.java).flattenToString()
+    val enabledServices = Settings.Secure.getString(
+        context.contentResolver,
+        Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+    ) ?: return false
+    val splitter = TextUtils.SimpleStringSplitter(':')
+    splitter.setString(enabledServices)
+    while (splitter.hasNext()) {
+        if (splitter.next().equals(expected, ignoreCase = true)) return true
+    }
+    return false
+}
+
+private fun checkNotificationListenerEnabled(context: Context): Boolean {
+    val expected = ComponentName(context, PulseNotificationListenerService::class.java).flattenToString()
+    val flat = Settings.Secure.getString(
+        context.contentResolver,
+        "enabled_notification_listeners"
+    ) ?: return false
+    return flat.split(":").any { it.equals(expected, ignoreCase = true) }
 }

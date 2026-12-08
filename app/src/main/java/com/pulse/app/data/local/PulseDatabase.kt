@@ -24,7 +24,7 @@ import com.pulse.app.data.local.entity.UserSettingsEntity
         AppLimitEntity::class,
         UserSettingsEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(PulseTypeConverters::class)

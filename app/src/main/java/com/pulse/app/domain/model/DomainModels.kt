@@ -146,3 +146,9 @@ data class WellnessRewardSummary(
     val guidelineTip: String,
     val badges: List<RewardBadge>
 )
+
+enum class SessionContextTag(val label: String) {
+    STUDY("Study"),
+    DISTRACTION("Distraction"),
+    SOCIAL("Social")
+}

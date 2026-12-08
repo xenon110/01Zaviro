@@ -21,6 +21,7 @@ import com.pulse.app.data.local.entity.UsageSessionEntity
 import com.pulse.app.data.local.entity.UserFeedbackEntity
 import com.pulse.app.data.local.entity.UserSettingsEntity
 import com.pulse.app.domain.algorithm.AttentionAnalyzer
+import com.pulse.app.domain.algorithm.ContextClassifier
 import com.pulse.app.domain.algorithm.RawUsageEvent
 import com.pulse.app.domain.algorithm.SessionReconstructor
 import com.pulse.app.domain.model.AppCategory
@@ -199,7 +200,22 @@ class PulseRepository @Inject constructor(
             )
 
             if (timeline.sessions.isNotEmpty()) {
-                dao.insertSessions(timeline.sessions)
+                val workStart = prefs.workStartHour.first()
+                val workEnd = prefs.workEndHour.first()
+                val customKeywords = prefs.studyKeywordsRaw.first()
+                    .split(",")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                val keywords = (ContextClassifier.DEFAULT_STUDY_KEYWORDS + customKeywords).distinct()
+                val classifiedSessions = ContextClassifier.classifySessions(
+                    sessions = timeline.sessions,
+                    appMap = appMap,
+                    workStartHour = workStart,
+                    workEndHour = workEnd,
+                    studyKeywords = keywords,
+                    zoneId = zone
+                )
+                dao.insertSessions(classifiedSessions)
             }
             if (timeline.transitions.isNotEmpty()) {
                 dao.insertTransitions(timeline.transitions)
@@ -434,6 +450,16 @@ class PulseRepository @Inject constructor(
         dao.clearMetrics()
         dao.clearHabitLoops()
         dao.clearFeedback()
+    }
+
+    val studyKeywordsRaw: Flow<String> = prefs.studyKeywordsRaw
+
+    suspend fun saveStudyKeywords(raw: String) {
+        prefs.setStudyKeywordsRaw(raw)
+    }
+
+    suspend fun updateSessionContext(sessionId: Long, tag: String?, detail: String?) = withContext(Dispatchers.IO) {
+        dao.updateSessionContext(sessionId, tag, detail)
     }
 
     suspend fun resetAllSettingsAndData() = withContext(Dispatchers.IO) {

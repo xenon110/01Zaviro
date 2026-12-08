@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -24,6 +25,7 @@ class PreferencesManager(private val context: Context) {
         val WORK_END_HOUR = intPreferencesKey("work_end_hour")
         val DAILY_INSIGHTS_ENABLED = booleanPreferencesKey("daily_insights_enabled")
         val DISTRACTION_WARNINGS_ENABLED = booleanPreferencesKey("distraction_warnings_enabled")
+        val STUDY_KEYWORDS = stringPreferencesKey("study_keywords")
     }
 
     val isOnboardingCompleted: Flow<Boolean> = context.pulseDataStore.data
@@ -53,6 +55,14 @@ class PreferencesManager(private val context: Context) {
     val lastSyncMs: Flow<Long> = context.pulseDataStore.data
         .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
         .map { it[Keys.LAST_SYNC_MS] ?: 0L }
+
+    val studyKeywordsRaw: Flow<String> = context.pulseDataStore.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { it[Keys.STUDY_KEYWORDS] ?: "" }
+
+    suspend fun setStudyKeywordsRaw(raw: String) {
+        context.pulseDataStore.edit { it[Keys.STUDY_KEYWORDS] = raw }
+    }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
         context.pulseDataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }

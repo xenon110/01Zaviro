@@ -486,6 +486,17 @@ class MainViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteLimit(packageName) }
     }
 
+    val studyKeywordsRaw: StateFlow<String> = repository.studyKeywordsRaw
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    fun saveStudyKeywords(raw: String) {
+        viewModelScope.launch { repository.saveStudyKeywords(raw) }
+    }
+
+    fun updateSessionContext(sessionId: Long, tag: String?, detail: String?) {
+        viewModelScope.launch { repository.updateSessionContext(sessionId, tag, detail) }
+    }
+
     suspend fun exportCsv(): String = repository.exportLocalDataCsv()
 
     fun deleteHistoricalData(onDone: () -> Unit) {

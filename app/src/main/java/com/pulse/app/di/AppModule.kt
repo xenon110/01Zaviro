@@ -2,6 +2,8 @@ package com.pulse.app.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.pulse.app.data.datastore.PreferencesManager
 import com.pulse.app.data.local.PulseDatabase
 import com.pulse.app.data.local.dao.PulseDao
@@ -16,6 +18,13 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
+    private val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE usage_sessions ADD COLUMN contextTag TEXT")
+            db.execSQL("ALTER TABLE usage_sessions ADD COLUMN contextDetail TEXT")
+        }
+    }
+
     @Provides
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PulseDatabase =
@@ -23,7 +32,7 @@ object AppModule {
             context,
             PulseDatabase::class.java,
             "pulse_internal.db"
-        ).fallbackToDestructiveMigration().build()
+        ).addMigrations(MIGRATION_1_2).fallbackToDestructiveMigration().build()
 
     @Provides
     fun providePulseDao(db: PulseDatabase): PulseDao = db.pulseDao()

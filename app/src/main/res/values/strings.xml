@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">zaviro</string>
+    <string name="accessibility_service_description">Detects YouTube Shorts, Instagram Reels, and study URLs locally on-device to distinguish study from distraction.</string>
 </resources>

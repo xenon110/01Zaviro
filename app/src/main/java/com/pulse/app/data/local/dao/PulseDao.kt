@@ -37,6 +37,9 @@ interface PulseDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSessions(sessions: List<UsageSessionEntity>)
 
+    @Query("UPDATE usage_sessions SET contextTag = :tag, contextDetail = :detail WHERE id = :sessionId")
+    suspend fun updateSessionContext(sessionId: Long, tag: String?, detail: String?)
+
     @Query("SELECT * FROM usage_sessions WHERE sessionDate = :dateEpochDay ORDER BY startTime ASC")
     fun getSessionsForDateFlow(dateEpochDay: Long): Flow<List<UsageSessionEntity>>
 

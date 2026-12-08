@@ -65,6 +65,29 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Optional AccessibilityService for Shorts/Reels/URL study detection -->
+        <service
+            android:name=".service.PulseAccessibilityService"
+            android:exported="false"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Optional NotificationListenerService for MediaMetadata (title + duration) -->
+        <service
+            android:name=".service.PulseNotificationListenerService"
+            android:exported="false"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Boot / package update receiver -->
         <receiver
             android:name=".service.BootReceiver"
