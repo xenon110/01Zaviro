@@ -134,50 +134,131 @@ fun PatternsScreen(
         if (state.mlInsights.hasEnoughData) {
             item {
                 val ml = state.mlInsights
+                val badgeColor = when {
+                    ml.anomalyZScore >= 2.0f -> PulseWarningOrange
+                    ml.anomalyZScore <= -1.5f -> PulseFocusGreen
+                    else -> PulseAccentBlue
+                }
                 PulseCard {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("On-device ML insights", style = MaterialTheme.typography.titleMedium, color = PulseTextPrimary)
-                        Text(
-                            text = "${ml.anomalyStatus} (${if (ml.anomalyZScore >= 0f) "+" else ""}${ml.anomalyZScore}σ)",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = if (ml.anomalyZScore >= 2f) PulseWarningOrange else PulseAccentBlue
-                        )
+                        Text("Behavioural ML", style = MaterialTheme.typography.titleMedium, color = PulseTextPrimary)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(badgeColor.copy(alpha = 0.14f))
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = ml.anomalyStatus,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = badgeColor
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
+                    val clusterColors = listOf(PulseWarningOrange, PulseAccentBlue, PulseFocusGreen)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ml.clusters.forEach { cluster ->
+                        ml.clusters.forEachIndexed { idx, cluster ->
+                            val cColor = clusterColors.getOrElse(idx) { PulseAccentBlue }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(PulseBackground)
-                                    .border(1.dp, PulseBorder, RoundedCornerShape(10.dp))
-                                    .padding(8.dp)
+                                    .border(1.dp, PulseBorder, RoundedCornerShape(12.dp))
+                                    .padding(10.dp)
                             ) {
                                 Text(cluster.label, style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary, maxLines = 1)
-                                Text("${cluster.percent}%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = PulseTextPrimary)
-                                Text("${cluster.avgDurationMinutes}m avg", style = MaterialTheme.typography.labelSmall, color = PulseAccentBlue)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text("${cluster.percent}%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = PulseTextPrimary)
+                                Text(
+                                    text = "${formatDurationShort(cluster.avgDurationSeconds * 1000L)} avg",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = cColor
+                                )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Peak Focus: ${ml.peakFocusHourLabel} (${ml.peakFocusPercent}%)", style = MaterialTheme.typography.bodySmall, color = PulseAccentBlue)
-                        Text("Peak Risk: ${ml.peakRiskHourLabel} (${ml.peakRiskPercent}%)", style = MaterialTheme.typography.bodySmall, color = PulseWarningOrange)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(PulseSurfaceSubtle),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        ml.clusters.forEachIndexed { idx, cluster ->
+                            if (cluster.percent > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(cluster.percent.toFloat().coerceAtLeast(1f))
+                                        .height(6.dp)
+                                        .background(clusterColors.getOrElse(idx) { PulseAccentBlue })
+                                )
+                            }
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PulseFocusGreen.copy(alpha = 0.08f))
+                                .border(1.dp, PulseFocusGreen.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Text("Peak focus hour", style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary)
+                            Text(
+                                text = if (ml.peakFocusPercent > 0) "${ml.peakFocusHourLabel} · ${ml.peakFocusPercent}%" else "Calibrating",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = PulseFocusGreen
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PulseWarningOrange.copy(alpha = 0.08f))
+                                .border(1.dp, PulseWarningOrange.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                                .padding(10.dp)
+                        ) {
+                            Text("Peak risk hour", style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary)
+                            Text(
+                                text = if (ml.peakRiskPercent > 0) "${ml.peakRiskHourLabel} · ${ml.peakRiskPercent}%" else "Calibrating",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = PulseWarningOrange
+                            )
+                        }
+                    }
+
                     ml.topMarkovTransition?.let { mk ->
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Markov next-app: ${mk.fromApp} → ${mk.toApp} (${mk.probabilityPercent}%)",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = PulseTextSecondary
-                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(PulseBackground)
+                                .border(1.dp, PulseBorder, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Likely next switch", style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary)
+                            Text(
+                                text = "${mk.fromApp} → ${mk.toApp} (${mk.probabilityPercent}%)",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = PulseTextPrimary
+                            )
+                        }
                     }
                 }
             }

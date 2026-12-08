@@ -7,15 +7,15 @@ import com.pulse.app.domain.model.AppCategory
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sqrt
 
 data class SessionClusterSummary(
     val label: String,
     val count: Int,
     val percent: Int,
-    val avgDurationMinutes: Int
+    val avgDurationSeconds: Long
 )
 
 data class MarkovPrediction(
@@ -38,12 +38,35 @@ data class MlPatternSummary(
 
 /**
  * Lightweight, 100% on-device ML & Data Science engine:
- * 1. K-Means++ (k=3) session clustering on normalized duration & inter-session gap
- * 2. Empirical Bayes hourly distraction risk estimation
+ * 1. Log-duration K-Means++ (k=3) session clustering (separates true micro-bursts, moderate, and deep blocks)
+ * 2. Duration-weighted Empirical Bayes hourly risk & focus estimation (immune to sparse 1-session 2 AM noise)
  * 3. Modified Z-Score (Median + MAD) anomaly detection on daily distraction load
- * 4. 1st-order Markov Chain transition probability modeling
+ * 4. Noise-filtered 1st-order Markov Chain transition predictor
  */
 object AttentionMLEngine {
+
+    private val SYSTEM_NOISE_TOKENS = listOf(
+        "incallui",
+        "securitycenter",
+        "packageinstaller",
+        "permissioncontroller",
+        "com.pulse.app",
+        "telecom",
+        "dialer",
+        "contacts",
+        "launcher",
+        "systemui",
+        "inputmethod",
+        "vending"
+    )
+
+    private fun isSystemNoise(packageName: String, appMap: Map<String, AppEntity>): Boolean {
+        val lowerPkg = packageName.lowercase()
+        val lowerName = appMap[packageName]?.appName?.lowercase().orEmpty()
+        return SYSTEM_NOISE_TOKENS.any { token ->
+            lowerPkg.contains(token) || lowerName == token
+        }
+    }
 
     fun analyze(
         sessions: List<UsageSessionEntity>,
@@ -52,22 +75,23 @@ object AttentionMLEngine {
         todayEpochDay: Long,
         zoneId: ZoneId = ZoneId.systemDefault()
     ): MlPatternSummary {
-        if (sessions.size < 6) {
+        val userSessions = sessions.filterNot { isSystemNoise(it.packageName, appMap) }
+        if (userSessions.size < 6) {
             return MlPatternSummary(hasEnoughData = false)
         }
 
-        val sorted = sessions.sortedBy { it.startTime }
+        val sorted = userSessions.sortedBy { it.startTime }
 
-        // 1. K-Means (k = 3) on [durationMinutes, gapFromPrevMinutes]
-        val clusters = runKMeansSessionClustering(sorted)
+        // 1. Log-Duration K-Means (k = 3)
+        val clusters = runLogDurationKMeans(sorted)
 
-        // 2. Empirical Bayes Hourly Risk & Focus Windows
+        // 2. Duration-weighted Empirical Bayes Hourly Risk & Focus Windows
         val (riskHour, riskPct, focusHour, focusPct) = computeHourlyBayesWindows(sorted, appMap, zoneId)
 
         // 3. Modified Z-Score (MAD) Anomaly Detection on today's distraction minutes
         val (anomalyLabel, zScore) = computeMadAnomaly(sorted, appMap, todayEpochDay)
 
-        // 4. 1st-Order Markov Chain Transition Prediction
+        // 4. Noise-filtered 1st-Order Markov Chain Transition Prediction
         val topMarkov = computeTopMarkovTransition(transitions, appMap)
 
         return MlPatternSummary(
@@ -83,35 +107,30 @@ object AttentionMLEngine {
         )
     }
 
-    private fun runKMeansSessionClustering(sorted: List<UsageSessionEntity>): List<SessionClusterSummary> {
-        val points = sorted.mapIndexed { idx, s ->
-            val durMin = (s.duration / 60_000f).coerceIn(0.1f, 120f)
-            val gapMin = if (idx > 0) {
-                ((s.startTime - sorted[idx - 1].endTime).coerceIn(0L, 120 * 60_000L) / 60_000f)
-            } else 10f
-            floatArrayOf(durMin, gapMin)
-        }
+    private fun runLogDurationKMeans(sorted: List<UsageSessionEntity>): List<SessionClusterSummary> {
+        // Use log1p(seconds) as primary axis so short (15s) vs medium (3m) vs deep (20m) never collapse
+        val rawSecs = sorted.map { (it.duration / 1000.0).coerceIn(1.0, 7200.0) }
+        val logVals = rawSecs.map { ln(1.0 + it).toFloat() }
 
-        val maxDur = points.maxOf { it[0] }.coerceAtLeast(1f)
-        val maxGap = points.maxOf { it[1] }.coerceAtLeast(1f)
-        val norm = points.map { floatArrayOf(it[0] / maxDur, it[1] / maxGap) }
+        val minL = logVals.minOrNull() ?: 0f
+        val maxL = logVals.maxOrNull()?.coerceAtLeast(minL + 0.5f) ?: 1f
+        val norm = logVals.map { (it - minL) / (maxL - minL) }
 
-        // Deterministic K-Means++ style 3-centroid init (min, median, max duration)
-        val byDur = norm.indices.sortedBy { norm[it][0] }
-        val centroids = arrayOf(
-            norm[byDur.first()].clone(),
-            norm[byDur[byDur.size / 2]].clone(),
-            norm[byDur.last()].clone()
+        val sortedNorm = norm.sorted()
+        val centroids = floatArrayOf(
+            sortedNorm[(sortedNorm.size * 0.15).toInt().coerceIn(0, sortedNorm.lastIndex)],
+            sortedNorm[(sortedNorm.size * 0.50).toInt().coerceIn(0, sortedNorm.lastIndex)],
+            sortedNorm[(sortedNorm.size * 0.85).toInt().coerceIn(0, sortedNorm.lastIndex)]
         )
         val assignments = IntArray(norm.size)
 
-        repeat(12) {
+        repeat(15) {
             var changed = false
             for (i in norm.indices) {
                 var bestC = 0
                 var bestDist = Float.MAX_VALUE
                 for (c in 0..2) {
-                    val d = (norm[i][0] - centroids[c][0]).pow(2) + (norm[i][1] - centroids[c][1]).pow(2)
+                    val d = (norm[i] - centroids[c]).pow(2)
                     if (d < bestDist) {
                         bestDist = d
                         bestC = c
@@ -127,29 +146,26 @@ object AttentionMLEngine {
             for (c in 0..2) {
                 val members = norm.indices.filter { assignments[it] == c }
                 if (members.isNotEmpty()) {
-                    centroids[c][0] = members.map { norm[it][0] }.average().toFloat()
-                    centroids[c][1] = members.map { norm[it][1] }.average().toFloat()
+                    centroids[c] = members.map { norm[it] }.average().toFloat()
                 }
             }
         }
 
-        // Order clusters by average duration (Micro-bursts < Standard < Deep Block)
         val clusterStats = (0..2).map { c ->
-            val idxs = points.indices.filter { assignments[it] == c }
-            val avgDur = if (idxs.isNotEmpty()) idxs.map { points[it][0] }.average().roundToInt() else 0
-            c to Pair(idxs.size, avgDur)
-        }.sortedBy { it.second.second }
+            val idxs = rawSecs.indices.filter { assignments[it] == c }
+            val avgSec = if (idxs.isNotEmpty()) idxs.map { rawSecs[it] }.average().toLong() else 0L
+            Pair(idxs.size, avgSec)
+        }.sortedBy { it.second }
 
-        val labels = listOf("Micro-bursts", "Moderate flow", "Deep blocks")
-        val total = points.size.coerceAtLeast(1)
+        val labels = listOf("Quick checks", "Moderate", "Deep blocks")
+        val total = rawSecs.size.coerceAtLeast(1)
 
-        return clusterStats.mapIndexed { rank, (_, pair) ->
-            val (count, avgDur) = pair
+        return clusterStats.mapIndexed { rank, (count, avgSec) ->
             SessionClusterSummary(
                 label = labels[rank],
                 count = count,
                 percent = ((count.toFloat() / total) * 100f).roundToInt(),
-                avgDurationMinutes = avgDur
+                avgDurationSeconds = avgSec
             )
         }
     }
@@ -159,44 +175,52 @@ object AttentionMLEngine {
         appMap: Map<String, AppEntity>,
         zoneId: ZoneId
     ): Tuple4<String, Int, String, Int> {
-        val distCounts = IntArray(24)
-        val focusCounts = IntArray(24)
-        val totals = IntArray(24)
+        val distMins = FloatArray(24)
+        val focusMins = FloatArray(24)
+        val totalMins = FloatArray(24)
+        val counts = IntArray(24)
 
         for (s in sessions) {
             val hr = Instant.ofEpochMilli(s.startTime).atZone(zoneId).hour
-            totals[hr]++
+            val mins = (s.duration / 60_000f).coerceAtLeast(0.1f)
+            counts[hr]++
+            totalMins[hr] += mins
             when (ContextClassifier.effectiveCategory(s, appMap)) {
-                AppCategory.DISTRACTING -> distCounts[hr]++
-                AppCategory.FOCUS -> focusCounts[hr]++
+                AppCategory.DISTRACTING -> distMins[hr] += mins
+                AppCategory.FOCUS -> focusMins[hr] += mins
                 else -> Unit
             }
         }
 
-        // Laplace-smoothed posterior P(Category | Hour)
-        var bestRiskHr = 0
-        var bestRiskProb = 0f
-        var bestFocusHr = 0
-        var bestFocusProb = 0f
+        val totalAll = totalMins.sum().coerceAtLeast(1f)
+        val priorDist = distMins.sum() / totalAll
+        val priorFocus = focusMins.sum() / totalAll
+        val mWeight = 15f // Bayesian shrinkage weight (minutes) so 1-minute late-night noise cannot dominate
+
+        var bestRiskHr = -1
+        var bestRiskScore = -1f
+        var bestFocusHr = -1
+        var bestFocusScore = -1f
 
         for (h in 0..23) {
-            val pRisk = (distCounts[h] + 1f) / (totals[h] + 3f)
-            val pFocus = (focusCounts[h] + 1f) / (totals[h] + 3f)
-            if (totals[h] > 0 && pRisk > bestRiskProb) {
-                bestRiskProb = pRisk
+            if (counts[h] < 2 && totalMins[h] < 5f) continue
+            val pRisk = (distMins[h] + mWeight * priorDist) / (totalMins[h] + mWeight)
+            val pFocus = (focusMins[h] + mWeight * priorFocus) / (totalMins[h] + mWeight)
+            if (distMins[h] > 0f && pRisk > bestRiskScore) {
+                bestRiskScore = pRisk
                 bestRiskHr = h
             }
-            if (totals[h] > 0 && pFocus > bestFocusProb) {
-                bestFocusProb = pFocus
+            if (focusMins[h] > 0f && pFocus > bestFocusScore) {
+                bestFocusScore = pFocus
                 bestFocusHr = h
             }
         }
 
         return Tuple4(
-            formatHr(bestRiskHr),
-            (bestRiskProb * 100f).roundToInt(),
-            formatHr(bestFocusHr),
-            (bestFocusProb * 100f).roundToInt()
+            if (bestRiskHr >= 0) formatHr(bestRiskHr) else "—",
+            if (bestRiskHr >= 0) (bestRiskScore * 100f).roundToInt().coerceIn(1, 99) else 0,
+            if (bestFocusHr >= 0) formatHr(bestFocusHr) else "—",
+            if (bestFocusHr >= 0) (bestFocusScore * 100f).roundToInt().coerceIn(1, 99) else 0
         )
     }
 
@@ -212,15 +236,15 @@ object AttentionMLEngine {
 
         val todayDist = dailyDist[todayEpochDay] ?: 0f
         val hist = dailyDist.filterKeys { it < todayEpochDay }.values.sorted()
-        if (hist.size < 3) return "Calibrating baseline" to 0f
+        if (hist.size < 3) return "Calibrating" to 0f
 
         val med = hist[hist.size / 2]
         val deviations = hist.map { abs(it - med) }.sorted()
-        val mad = deviations[deviations.size / 2].coerceAtLeast(5f)
+        val mad = deviations[deviations.size / 2].coerceAtLeast(10f)
         val z = (0.6745f * (todayDist - med) / mad)
 
         val status = when {
-            z >= 2.0f -> "High distraction spike"
+            z >= 2.0f -> "Distraction spike"
             z <= -1.5f -> "Strong focus day"
             else -> "Normal baseline"
         }
@@ -231,13 +255,21 @@ object AttentionMLEngine {
         transitions: List<AppTransitionEntity>,
         appMap: Map<String, AppEntity>
     ): MarkovPrediction? {
-        val valid = transitions.filter { it.previousPackage != "UNLOCK" && it.previousPackage != it.currentPackage }
+        val valid = transitions.filter {
+            it.previousPackage != "UNLOCK" &&
+                it.previousPackage != it.currentPackage &&
+                !isSystemNoise(it.previousPackage, appMap) &&
+                !isSystemNoise(it.currentPackage, appMap)
+        }
         if (valid.isEmpty()) return null
 
         val outTotals = valid.groupingBy { it.previousPackage }.eachCount()
-        val pairCounts = valid.groupingBy { it.previousPackage to it.currentPackage }.eachCount()
-        val best = pairCounts.maxByOrNull { it.value } ?: return null
+        val pairCounts = valid
+            .groupingBy { it.previousPackage to it.currentPackage }
+            .eachCount()
+            .filter { it.value >= 2 }
 
+        val best = pairCounts.maxByOrNull { it.value } ?: return null
         val fromPkg = best.key.first
         val toPkg = best.key.second
         val totalFrom = (outTotals[fromPkg] ?: best.value).coerceAtLeast(1)
