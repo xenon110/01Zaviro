@@ -130,6 +130,59 @@ fun PatternsScreen(
             }
         }
 
+        // On-Device ML & Data Science Pattern Analysis
+        if (state.mlInsights.hasEnoughData) {
+            item {
+                val ml = state.mlInsights
+                PulseCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("On-device ML insights", style = MaterialTheme.typography.titleMedium, color = PulseTextPrimary)
+                        Text(
+                            text = "${ml.anomalyStatus} (${if (ml.anomalyZScore >= 0f) "+" else ""}${ml.anomalyZScore}σ)",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (ml.anomalyZScore >= 2f) PulseWarningOrange else PulseAccentBlue
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ml.clusters.forEach { cluster ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(PulseBackground)
+                                    .border(1.dp, PulseBorder, RoundedCornerShape(10.dp))
+                                    .padding(8.dp)
+                            ) {
+                                Text(cluster.label, style = MaterialTheme.typography.labelSmall, color = PulseTextSecondary, maxLines = 1)
+                                Text("${cluster.percent}%", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = PulseTextPrimary)
+                                Text("${cluster.avgDurationMinutes}m avg", style = MaterialTheme.typography.labelSmall, color = PulseAccentBlue)
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Peak Focus: ${ml.peakFocusHourLabel} (${ml.peakFocusPercent}%)", style = MaterialTheme.typography.bodySmall, color = PulseAccentBlue)
+                        Text("Peak Risk: ${ml.peakRiskHourLabel} (${ml.peakRiskPercent}%)", style = MaterialTheme.typography.bodySmall, color = PulseWarningOrange)
+                    }
+                    ml.topMarkovTransition?.let { mk ->
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "Markov next-app: ${mk.fromApp} → ${mk.toApp} (${mk.probabilityPercent}%)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PulseTextSecondary
+                        )
+                    }
+                }
+            }
+        }
+
         // Repeated Application Sequences (3-4 step observable sequences)
         item {
             PulseCard {

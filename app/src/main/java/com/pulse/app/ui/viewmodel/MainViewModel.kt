@@ -13,6 +13,8 @@ import com.pulse.app.data.repository.PulseRepository
 import com.pulse.app.data.update.UpdateInfo
 import com.pulse.app.data.update.UpdateManager
 import com.pulse.app.domain.algorithm.AttentionAnalyzer
+import com.pulse.app.domain.algorithm.AttentionMLEngine
+import com.pulse.app.domain.algorithm.MlPatternSummary
 import com.pulse.app.domain.model.AppCategory
 import com.pulse.app.domain.model.AppUsageStat
 import com.pulse.app.domain.model.ConfidenceLevel
@@ -71,7 +73,8 @@ data class PatternsUiState(
     val dangerMatrix: Array<FloatArray> = Array(7) { FloatArray(24) },
     val weekSessions: List<UsageSessionEntity> = emptyList(),
     val appMap: Map<String, AppEntity> = emptyMap(),
-    val recentFeedback: List<UserFeedbackEntity> = emptyList()
+    val recentFeedback: List<UserFeedbackEntity> = emptyList(),
+    val mlInsights: MlPatternSummary = MlPatternSummary()
 )
 
 data class ReportsUiState(
@@ -327,7 +330,8 @@ class MainViewModel @Inject constructor(
                 .filter { it.duration >= 10 * 60_000L }
                 .sortedByDescending { it.duration }
                 .take(5)
-            PatternsUiState(frag, loops, repeatedSeqs, hourlySwitches.toList(), uninterrupted, matrix, sessions, appMap, feedback)
+            val mlInsights = AttentionMLEngine.analyze(sessions, transitions, appMap, todayDay, zone)
+            PatternsUiState(frag, loops, repeatedSeqs, hourlySwitches.toList(), uninterrupted, matrix, sessions, appMap, feedback, mlInsights)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PatternsUiState())
 
